@@ -47,7 +47,7 @@ Note: "yoga-pants" renamed to "yoga", "hot-rods" renamed to "classic-cars" — s
 
 ## Current State (as of Aug 17 2026 — full audit session)
 
-> **Historical section.** For the current state (cart, sandbox Stripe, crons, branches) read "Where Things Stand (updated Oct 1 2026)" further down.
+> **Historical section.** For the current state (cart, sandbox Stripe, crons, branches) read "Where Things Stand (updated Dec 2 2026)" further down.
 
 **⚠️ Two known-broken production issues found in tonight's audit — see Priority List below. Everything else in this section is historical (July 6) and still mostly accurate for what it describes, but the Stripe/email lines are now superseded.**
 
@@ -284,9 +284,11 @@ Gary sent a design critique (broken cards, no hero, weak trust signals, About Us
 
 These two are bigger architecture changes than the rest of this list — worth a quick scoping conversation (how urgent vs. the Stripe live-mode switch and Securus automation work already queued) before building.
 
-## Where Things Stand (updated Oct 1 2026 — supersedes the Aug 27 priority list below)
+## Where Things Stand (updated Dec 2 2026 — supersedes the Aug 27 priority list below)
 
-Reconstructed from git history and Bill's terminal log. `main` = `origin/main` = `3cc1eeb`; every feature branch is merged except `fix/nav-logo-position` (see below).
+**Handoff: Shane is taking over from Bill (Dec 2026).**
+
+Reconstructed from git history, Bill's terminal log and a read-only database check on Dec 2. `main` = `origin/main` = `bb05a3f`; every feature branch is merged except `fix/nav-logo-position` (see below).
 
 ### What happened since Aug 27
 - **Aug 29 — shopping cart built** (branch `feature/shopping-cart`): `carts` / `cart_items` tables, cart page + nav badge, Add to Cart buttons, multi-item checkout in ONE Stripe session. One recipient per order. Package lines pick their pictures after payment, split evenly across chosen categories, never repeating a picture already on the order or already sent to that recipient. Preview deploys needed their own env vars — see Gotchas.
@@ -296,6 +298,19 @@ Reconstructed from git history and Bill's terminal log. `main` = `origin/main` =
 - **Sep 15 — production deliberately switched to Stripe SANDBOX** (`e37411d`) so testers can pay with test cards. `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` in Vercel production are test values for a new sandbox webhook destination. Also rotated the admin password in Vercel prod/preview and `.env.local`.
 - **Sep 18–19:** Meadow added as admin (3 admin emails now in `NEXT_PUBLIC_ADMIN_EMAIL`); fixed duplicate purchases (cart never emptied after paying — a tester paid twice) and the facility field that refused typing; `lib/recipientValidation.ts` rejects fake inmate IDs (repeated digits, sequences, placeholders, length outside 4–12; deliberately no per-state formats) and checkout makes the buyer tick a "Sending to NAME #ID at FACILITY" confirmation before Pay; new `/admin/upload` page (3 steps: category → drop pictures → approve).
 - **Oct 1 (evening Sep 30 local):** new FBB monogram logo across nav, hero, footer, favicon, PWA icons (soft glow behind it so navy doesn't blend in). `fix/pretest-bugs` (`3cc1eeb`): cart now clears after checkout for signed-in users; webhook fulfilment claim is a single atomic UPDATE (stopped doubled `order_items`); redirects for /packages /orders /about /about-us /register /create-account; favorite button on catalog grid + homepage; Stripe phone collection off; new `expire-stale-orders` cron marks unpaid orders 24h+ as `abandoned`.
+
+- **Oct 14–15 — bulk photo import:** Supabase org upgraded to Pro; Desktop photo folders imported with `import-folder.mjs` as `pending_review`. The Pexels folders were not relevance-checked.
+- **Oct 21–27 — admin review:** category dropdown with exact counts, tap to see a picture in full, pop-up Approve/Reject saves immediately with Undo, Dashboard link in desktop nav, admin password changed (`41e99ae`, Oct 26).
+- **Nov 21 — `/admin/categories`:** add and delete categories (delete also removes the category's images).
+
+### Database snapshot (Dec 2 2026)
+- Images: 2,399 approved, 10,384 pending review, 4,139 rejected.
+- Pending by category: music, nature, sports, military, inspirational 1,000 each; seasonal 930; yoga, faith, celebrity 800 each; supercars 767; sneakers 600; graffiti 474; tattoo-art 213.
+- Sneakers is active but has no approved images.
+- No approved image URL points at pixabay.com.
+- The `other-faith` category no longer exists, so the `"other faith"` entry in `import-folder.mjs` will fail unless the category is recreated.
+- Orders: 31 paid, 1 completed, 11 pending, 21 abandoned, 1 cancelled. Newest paid order is from the evening of Sep 30 (local).
+- `import-folder.mjs` also maps the `sneakers` and `sneakers-collector` folders to the `sneakers` category.
 
 ### Current facts that contradict older sections of this file
 - **Stripe production is in SANDBOX mode on purpose** (testing phase). Going live is still required before launch (see list below).
@@ -313,15 +328,14 @@ Reconstructed from git history and Bill's terminal log. `main` = `origin/main` =
 - Pushing: Bill runs `git push` himself, or commits come from claude.ai/code web sessions (commits are authored as Bill).
 - Never paste `.env` values or `read` prompts into chat: the Oct 1 paste exposed the sandbox Stripe keys, webhook secrets and admin passwords — rotate them.
 
-### Priority list (Oct 1 2026)
-1. **Rotate the secrets exposed in the Oct 1 terminal paste** (Stripe sandbox secret/publishable keys, both sandbox webhook secrets, admin password) and update Vercel.
-2. **Finish tester round:** have testers re-run checkout against `3cc1eeb`; confirm cart clears, thank-you count matches My Orders, no 404s.
-3. **Review pending images** in `/admin/images` (162+ imported anime plus ~14 generated car scenes at last count) — approve/reject.
-4. **Check the remaining Pixabay-hotlinked approved images**; run `node fix-pixabay-images.mjs --all`, then pull dead ones from the catalog.
-5. **Go live:** Stripe live keys + live webhook destination in Vercel production, redeploy, real $0.99 test order. Old live key names/notes are in "Stripe Test Mode" below.
-6. **Ask Gary** whether he ever bought through the old "Subscriptions" nav link (pre-Aug 27 silent-failure bug; no order rows exist to recover).
-7. Still open, unchanged: multi-recipient orders; homepage photo curation / hero image / nav copy / mobile polish; fill empty categories; call Securus to add an email (blocks Snap & Send automation, Phase 2 below).
-8. Delete `fix/nav-logo-position`; decide whether the daily-report cron should run.
+### Priority list (Dec 2 2026)
+1. **Rotate the secrets exposed in the Oct 1 terminal paste** (Stripe sandbox secret/publishable keys, both sandbox webhook secrets) and update Vercel. The admin password was changed Oct 26; rotation of the Stripe values is not confirmed.
+2. **Review pending images** in `/admin/images`; decide on Sneakers first or hide the category.
+3. **Re-test checkout** on current `main`: cart clears, thank-you count matches My Orders, no 404s.
+4. **Go live:** Stripe live keys + live webhook destination in Vercel production, redeploy, real $0.99 test order. Old live key names/notes are in "Stripe Test Mode" below.
+5. **Ask Gary** whether he ever bought through the old "Subscriptions" nav link (pre-Aug 27 silent-failure bug; no order rows exist to recover).
+6. Multi-recipient orders; homepage photo curation / hero image / nav copy / mobile polish; call Securus to add an email (blocks Snap & Send automation, Phase 2 below).
+7. Delete `fix/nav-logo-position`; decide whether the daily-report cron should run.
 
 ## OLD Priority List (Aug 27 2026 — partly superseded by "Where Things Stand" above)
 

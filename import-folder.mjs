@@ -37,6 +37,8 @@ const FOLDERS = {
   sports: "sports",
   supercar: "supercars",
   seasonal: "seasonal",
+  sneakers: "sneakers",
+  "sneakers-collector": "sneakers",
   "other faith": "other-faith",
 };
 
